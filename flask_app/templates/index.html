@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>OncoScan · ML Diagnosis Interface</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg:       #080d14;
+    --panel:    #0e1623;
+    --panel2:   #111d2e;
+    --border:   #1a2d45;
+    --cyan:     #00e5ff;
+    --cyan-dim: #00b8cc;
+    --green:    #00e676;
+    --red:      #ff1744;
+    --amber:    #ffab00;
+    --text:     #c8dff0;
+    --muted:    #4a6580;
+    --white:    #eef6ff;
+    --mono:     'Space Mono', monospace;
+    --sans:     'DM Sans', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Grid background ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── Header ── */
+  header {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 40px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(8,13,20,.9);
+    backdrop-filter: blur(12px);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 36px; height: 36px;
+    border: 2px solid var(--cyan);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .logo-icon::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(0,229,255,.15), transparent);
+  }
+
+  .logo-icon svg { width: 20px; height: 20px; }
+
+  .logo-text {
+    font-family: var(--mono);
+    font-size: 1.1rem;
+    color: var(--white);
+    letter-spacing: 2px;
+  }
+
+  .logo-sub {
+    font-size: .65rem;
+    color: var(--muted);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+  }
+
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: .75rem;
+    font-family: var(--mono);
+    letter-spacing: 1px;
+    border: 1px solid;
+  }
+
+  .status-pill.ok   { border-color: var(--green); color: var(--green); background: rgba(0,230,118,.06); }
+  .status-pill.warn { border-color: var(--amber); color: var(--amber); background: rgba(255,171,0,.06); }
+
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: pulse-dot 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-dot {
+    0%,100% { opacity: 1; }
+    50%      { opacity: .3; }
+  }
+
+  /* ── Main layout ── */
+  main {
+    position: relative;
+    z-index: 1;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 36px 40px 80px;
+    display: grid;
+    grid-template-columns: 1fr 420px;
+    gap: 28px;
+  }
+
+  /* ── Section titles ── */
+  .section-title {
+    font-family: var(--mono);
+    font-size: .7rem;
+    letter-spacing: 3px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ── Panel ── */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px;
+  }
+
+  /* ── Quick samples ── */
+  .samples-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+
+  .sample-card {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    cursor: pointer;
+    transition: all .2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .sample-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    transform: scaleX(0);
+    transition: transform .3s;
+  }
+
+  .sample-card:hover { border-color: var(--cyan-dim); transform: translateY(-2px); }
+  .sample-card:hover::before { transform: scaleX(1); }
+
+  .sample-label {
+    font-family: var(--mono);
+    font-size: .65rem;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .sample-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: .72rem;
+    font-weight: 600;
+    padding: 2px 10px;
+    border-radius: 4px;
+  }
+
+  .sample-tag.benign    { color: var(--green); background: rgba(0,230,118,.1); }
+  .sample-tag.malignant { color: var(--red);   background: rgba(255,23,68,.1); }
+
+  .sample-hint {
+    font-size: .72rem;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+
+  /* ── Feature groups ── */
+  .feature-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .feature-group-title {
+    font-family: var(--mono);
+    font-size: .62rem;
+    letter-spacing: 2px;
+    color: var(--cyan-dim);
+    text-transform: uppercase;
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+  }
+
+  /* ── Feature input ── */
+  .feature-item {
+    position: relative;
+  }
+
+  .feature-name {
+    font-size: .72rem;
+    color: var(--text);
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+
+  .feature-value-display {
+    font-family: var(--mono);
+    font-size: .68rem;
+    color: var(--cyan);
+    background: rgba(0,229,255,.06);
+    border: 1px solid rgba(0,229,255,.2);
+    border-radius: 4px;
+    padding: 1px 7px;
+    min-width: 72px;
+    text-align: right;
+  }
+
+  .feature-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--border);
+    outline: none;
+    cursor: pointer;
+  }
+
+  .feature-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--cyan);
+    cursor: pointer;
+    box-shadow: 0 0 8px rgba(0,229,255,.5);
+    transition: transform .15s;
+  }
+
+  .feature-slider::-webkit-slider-thumb:hover { transform: scale(1.3); }
+
+  .feature-range-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: .6rem;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+
+  .feature-input-num {
+    width: 100%;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--white);
+    font-family: var(--mono);
+    font-size: .75rem;
+    padding: 6px 10px;
+    outline: none;
+    transition: border-color .2s;
+  }
+
+  .feature-input-num:focus { border-color: var(--cyan); }
+
+  /* ── Action buttons ── */
+  .actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 28px;
+  }
+
+  .btn {
+    flex: 1;
+    padding: 14px;
+    border: none;
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: .8rem;
+    letter-spacing: 1.5px;
+    cursor: pointer;
+    transition: all .2s;
+    text-transform: uppercase;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--cyan), #0099bb);
+    color: #000;
+    font-weight: 700;
+    box-shadow: 0 4px 20px rgba(0,229,255,.3);
+  }
+
+  .btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(0,229,255,.45);
+  }
+
+  .btn-secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+
+  .btn-secondary:hover { border-color: var(--cyan-dim); color: var(--text); }
+
+  .btn:disabled { opacity: .4; cursor: not-allowed; transform: none !important; }
+
+  /* ── Right column ── */
+  .right-col {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  /* ── Result card ── */
+  .result-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px;
+    display: none;
+    animation: slide-in .35s ease;
+  }
+
+  .result-card.visible { display: block; }
+
+  @keyframes slide-in {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .result-verdict {
+    text-align: center;
+    padding: 28px 20px;
+    border-radius: 10px;
+    margin-bottom: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .result-verdict::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: .06;
+  }
+
+  .verdict-benign    { border: 1px solid var(--green); }
+  .verdict-malignant { border: 1px solid var(--red);   }
+
+  .verdict-benign::before    { background: var(--green); }
+  .verdict-malignant::before { background: var(--red);   }
+
+  .verdict-icon {
+    font-size: 2.5rem;
+    margin-bottom: 10px;
+    display: block;
+  }
+
+  .verdict-label {
+    font-family: var(--mono);
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+
+  .verdict-benign    .verdict-label { color: var(--green); }
+  .verdict-malignant .verdict-label { color: var(--red);   }
+
+  .verdict-confidence {
+    font-size: .8rem;
+    color: var(--muted);
+    margin-top: 6px;
+    font-family: var(--mono);
+  }
+
+  /* ── Probability bars ── */
+  .prob-row {
+    margin-bottom: 14px;
+  }
+
+  .prob-label-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: .75rem;
+    margin-bottom: 6px;
+  }
+
+  .prob-name { color: var(--text); }
+  .prob-pct  { font-family: var(--mono); font-weight: 600; }
+
+  .prob-bar-bg {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--panel2);
+    overflow: hidden;
+  }
+
+  .prob-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width .8s cubic-bezier(.25,.8,.25,1);
+  }
+
+  .bar-benign    { background: linear-gradient(90deg, #00c853, var(--green)); }
+  .bar-malignant { background: linear-gradient(90deg, #c62828, var(--red));   }
+
+  /* ── Feature importance ── */
+  .fi-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .fi-name {
+    font-size: .68rem;
+    color: var(--text);
+    width: 160px;
+    flex-shrink: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .fi-bar-bg {
+    flex: 1;
+    height: 6px;
+    background: var(--panel2);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .fi-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, rgba(0,229,255,.4), var(--cyan));
+    border-radius: 3px;
+    transition: width .6s ease;
+  }
+
+  .fi-pct {
+    font-family: var(--mono);
+    font-size: .65rem;
+    color: var(--cyan);
+    width: 36px;
+    text-align: right;
+  }
+
+  /* ── Model info panel ── */
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .info-cell {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+  }
+
+  .info-cell-label {
+    font-size: .65rem;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    font-family: var(--mono);
+    margin-bottom: 6px;
+  }
+
+  .info-cell-value {
+    font-family: var(--mono);
+    font-size: .85rem;
+    color: var(--white);
+  }
+
+  /* ── Placeholder state ── */
+  .result-placeholder {
+    text-align: center;
+    padding: 48px 20px;
+    color: var(--muted);
+  }
+
+  .placeholder-icon {
+    font-size: 3rem;
+    margin-bottom: 12px;
+    opacity: .4;
+  }
+
+  .placeholder-text {
+    font-size: .8rem;
+    line-height: 1.6;
+  }
+
+  /* ── Loading spinner ── */
+  .spinner {
+    display: none;
+    width: 32px; height: 32px;
+    border: 3px solid var(--border);
+    border-top-color: var(--cyan);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    margin: 0 auto 16px;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed;
+    bottom: 32px; right: 32px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--cyan);
+    border-radius: 8px;
+    padding: 14px 20px;
+    font-size: .8rem;
+    color: var(--text);
+    z-index: 1000;
+    transform: translateY(20px);
+    opacity: 0;
+    transition: all .3s;
+    max-width: 320px;
+  }
+
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.error { border-left-color: var(--red); }
+
+  /* ── Warning banner ── */
+  .warn-banner {
+    background: rgba(255,171,0,.08);
+    border: 1px solid rgba(255,171,0,.3);
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin-bottom: 24px;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    font-size: .8rem;
+    color: var(--amber);
+    line-height: 1.5;
+  }
+
+  .warn-banner strong { display: block; margin-bottom: 4px; }
+  .warn-banner code {
+    background: rgba(255,171,0,.1);
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: .72rem;
+  }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- ── Header ──────────────────────────────────── -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#00e5ff" stroke-width="2">
+        <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+        <path d="M2 17l10 5 10-5"/>
+        <path d="M2 12l10 5 10-5"/>
+      </svg>
+    </div>
+    <div>
+      <div class="logo-text">ONCOSCAN</div>
+      <div class="logo-sub">ML Diagnosis Interface · v1.0</div>
+    </div>
+  </div>
+  <div class="header-right">
+    {% if model_ready %}
+    <div class="status-pill ok">
+      <div class="status-dot"></div>
+      MODEL ONLINE
+    </div>
+    {% else %}
+    <div class="status-pill warn">
+      <div class="status-dot"></div>
+      MODEL OFFLINE
+    </div>
+    {% endif %}
+    <div style="font-size:.72rem;color:var(--muted);font-family:var(--mono);">
+      Breast Cancer · RandomForest
+    </div>
+  </div>
+</header>
+
+<!-- ── Main ─────────────────────────────────────── -->
+<main>
+
+  <!-- Left column -->
+  <div>
+
+    {% if not model_ready %}
+    <div class="warn-banner">
+      <span style="font-size:1.2rem">⚠️</span>
+      <div>
+        <strong>Model Not Loaded</strong>
+        The trained model was not found. Please run the Airflow ML pipeline first
+        (<code>localhost:8080</code>), trigger the <code>ml_pipeline</code> DAG,
+        and wait for all 5 tasks to complete. Then refresh this page.
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Quick Test Samples -->
+    <p class="section-title">Quick Test · Real Samples</p>
+    <div class="samples-row">
+      {% for s in samples %}
+      <div class="sample-card" onclick="loadSample({{ loop.index0 }})">
+        <div class="sample-label">Sample {{ loop.index }}</div>
+        <span class="sample-tag {{ s._label }}">
+          {{ '●' }} {{ s._label | capitalize }}
+        </span>
+        <div class="sample-hint">Click to auto-fill all fields</div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Feature Inputs -->
+    <div class="panel">
+      <p class="section-title">Diagnostic Features · Input Parameters</p>
+
+      <div class="feature-groups">
+
+        <!-- Mean Features -->
+        <div>
+          <div class="feature-group-title">► Mean Measurements</div>
+          <div class="features-grid">
+            {% for f in features %}
+            {% if 'mean' in f.name %}
+            <div class="feature-item">
+              <div class="feature-name">
+                <span>{{ f.name }}</span>
+                <span class="feature-value-display" id="val_{{ loop.index0 }}">{{ f.mean }}</span>
+              </div>
+              <input type="range"
+                class="feature-slider"
+                id="slider_{{ loop.index0 }}"
+                data-feature="{{ f.name }}"
+                min="{{ f.min }}" max="{{ f.max }}" step="{{ [(f.max - f.min) / 100, 0.0001] | max }}"
+                value="{{ f.mean }}"
+                oninput="updateSlider({{ loop.index0 }}, this.value, '{{ f.name }}')"
+              />
+              <div class="feature-range-labels">
+                <span>{{ f.min }}</span>
+                <span>{{ f.max }}</span>
+              </div>
+            </div>
+            {% endif %}
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- Error Features -->
+        <div>
+          <div class="feature-group-title">► Standard Error Measurements</div>
+          <div class="features-grid">
+            {% for f in features %}
+            {% if 'error' in f.name %}
+            <div class="feature-item">
+              <div class="feature-name">
+                <span>{{ f.name }}</span>
+                <span class="feature-value-display" id="val_{{ loop.index0 }}">{{ f.mean }}</span>
+              </div>
+              <input type="range"
+                class="feature-slider"
+                id="slider_{{ loop.index0 }}"
+                data-feature="{{ f.name }}"
+                min="{{ f.min }}" max="{{ f.max }}" step="{{ [(f.max - f.min) / 100, 0.0001] | max }}"
+                value="{{ f.mean }}"
+                oninput="updateSlider({{ loop.index0 }}, this.value, '{{ f.name }}')"
+              />
+              <div class="feature-range-labels">
+                <span>{{ f.min }}</span>
+                <span>{{ f.max }}</span>
+              </div>
+            </div>
+            {% endif %}
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- Worst Features -->
+        <div>
+          <div class="feature-group-title">► Worst / Largest Measurements</div>
+          <div class="features-grid">
+            {% for f in features %}
+            {% if 'worst' in f.name %}
+            <div class="feature-item">
+              <div class="feature-name">
+                <span>{{ f.name }}</span>
+                <span class="feature-value-display" id="val_{{ loop.index0 }}">{{ f.mean }}</span>
+              </div>
+              <input type="range"
+                class="feature-slider"
+                id="slider_{{ loop.index0 }}"
+                data-feature="{{ f.name }}"
+                min="{{ f.min }}" max="{{ f.max }}" step="{{ [(f.max - f.min) / 100, 0.0001] | max }}"
+                value="{{ f.mean }}"
+                oninput="updateSlider({{ loop.index0 }}, this.value, '{{ f.name }}')"
+              />
+              <div class="feature-range-labels">
+                <span>{{ f.min }}</span>
+                <span>{{ f.max }}</span>
+              </div>
+            </div>
+            {% endif %}
+            {% endfor %}
+          </div>
+        </div>
+
+      </div><!-- /feature-groups -->
+
+      <div class="actions">
+        <button class="btn btn-secondary" onclick="resetToMeans()">↺ RESET</button>
+        <button class="btn btn-primary" id="predictBtn"
+          onclick="runPrediction()" {% if not model_ready %}disabled{% endif %}>
+          ▶ RUN PREDICTION
+        </button>
+      </div>
+    </div>
+
+  </div><!-- /left col -->
+
+  <!-- Right column -->
+  <div class="right-col">
+
+    <!-- Result card (placeholder) -->
+    <div class="panel" id="placeholderCard">
+      <p class="section-title">Prediction Result</p>
+      <div class="result-placeholder">
+        <div class="placeholder-icon">🔬</div>
+        <div class="placeholder-text">
+          Adjust the feature sliders on the left<br/>
+          and click <strong>Run Prediction</strong><br/>
+          to see the diagnosis result.
+        </div>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div class="panel" id="loadingCard" style="display:none; text-align:center; padding:48px 28px;">
+      <div class="spinner" style="display:block;"></div>
+      <div style="font-family:var(--mono);font-size:.75rem;color:var(--muted);letter-spacing:2px;">
+        ANALYZING...
+      </div>
+    </div>
+
+    <!-- Actual result -->
+    <div class="result-card" id="resultCard">
+      <p class="section-title">Prediction Result</p>
+
+      <!-- Verdict -->
+      <div class="result-verdict" id="verdictBox">
+        <span class="verdict-icon" id="verdictIcon"></span>
+        <div class="verdict-label" id="verdictLabel"></div>
+        <div class="verdict-confidence" id="verdictConfidence"></div>
+      </div>
+
+      <!-- Probability bars -->
+      <p class="section-title" style="margin-top:0">Probability Distribution</p>
+      <div class="prob-row">
+        <div class="prob-label-row">
+          <span class="prob-name">● Benign</span>
+          <span class="prob-pct" id="prob_benign_txt" style="color:var(--green)">-</span>
+        </div>
+        <div class="prob-bar-bg">
+          <div class="prob-bar-fill bar-benign" id="prob_benign_bar" style="width:0%"></div>
+        </div>
+      </div>
+      <div class="prob-row">
+        <div class="prob-label-row">
+          <span class="prob-name">● Malignant</span>
+          <span class="prob-pct" id="prob_malignant_txt" style="color:var(--red)">-</span>
+        </div>
+        <div class="prob-bar-bg">
+          <div class="prob-bar-fill bar-malignant" id="prob_malignant_bar" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- Top features -->
+      <p class="section-title" style="margin-top:20px">Top Influential Features</p>
+      <div id="featureImportanceList"></div>
+    </div>
+
+    <!-- Model Info Panel -->
+    <div class="panel">
+      <p class="section-title">Model Information</p>
+      <div class="info-grid">
+        <div class="info-cell">
+          <div class="info-cell-label">Algorithm</div>
+          <div class="info-cell-value">Random Forest</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-cell-label">Dataset</div>
+          <div class="info-cell-value">Breast Cancer</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-cell-label">Features</div>
+          <div class="info-cell-value">30 + 8 eng.</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-cell-label">CV Accuracy</div>
+          <div class="info-cell-value" style="color:var(--cyan)">~97.1%</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-cell-label">Airflow UI</div>
+          <div class="info-cell-value">
+            <a href="http://localhost:8080" target="_blank"
+               style="color:var(--cyan);text-decoration:none;">:8080 ↗</a>
+          </div>
+        </div>
+        <div class="info-cell">
+          <div class="info-cell-label">MLflow UI</div>
+          <div class="info-cell-value">
+            <a href="http://localhost:5000" target="_blank"
+               style="color:var(--cyan);text-decoration:none;">:5000 ↗</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Disclaimer -->
+    <div style="padding:14px 18px;border:1px solid var(--border);border-radius:8px;font-size:.7rem;color:var(--muted);line-height:1.6;">
+      ⚠️ <strong style="color:var(--amber)">Research Use Only.</strong>
+      This interface is a demonstration of an ML pipeline and should not be used for actual medical diagnosis.
+    </div>
+
+  </div><!-- /right col -->
+</main>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+  // ── Feature data from Jinja ──────────────────────────────────
+  const FEATURES = {{ features | tojson }};
+  const SAMPLES  = {{ samples  | tojson }};
+
+  // Current values store
+  const currentValues = {};
+  FEATURES.forEach(f => { currentValues[f.name] = f.mean; });
+
+  // ── Slider update ────────────────────────────────────────────
+  function updateSlider(idx, val, featureName) {
+    const num = parseFloat(val);
+    currentValues[featureName] = num;
+    const display = document.getElementById(`val_${idx}`);
+    if (display) display.textContent = num.toFixed(4);
+  }
+
+  // ── Reset to dataset means ───────────────────────────────────
+  function resetToMeans() {
+    FEATURES.forEach((f, i) => {
+      currentValues[f.name] = f.mean;
+      const slider = document.getElementById(`slider_${i}`);
+      if (slider) slider.value = f.mean;
+      const disp = document.getElementById(`val_${i}`);
+      if (disp) disp.textContent = f.mean.toFixed(4);
+    });
+    hideResult();
+    showToast('Reset to dataset means');
+  }
+
+  // ── Load a quick-test sample ─────────────────────────────────
+  async function loadSample(idx) {
+    try {
+      const resp = await fetch(`/sample/${idx}`);
+      const data = await resp.json();
+      if (data.error) { showToast(data.error, true); return; }
+
+      FEATURES.forEach((f, i) => {
+        const val = data[f.name];
+        if (val !== undefined) {
+          currentValues[f.name] = val;
+          const slider = document.getElementById(`slider_${i}`);
+          if (slider) slider.value = val;
+          const disp = document.getElementById(`val_${i}`);
+          if (disp) disp.textContent = parseFloat(val).toFixed(4);
+        }
+      });
+
+      const label = data.actual_label;
+      showToast(`Sample loaded — Actual label: ${label.toUpperCase()}`);
+      hideResult();
+    } catch(e) {
+      showToast('Failed to load sample', true);
+    }
+  }
+
+  // ── Run prediction ───────────────────────────────────────────
+  async function runPrediction() {
+    document.getElementById('placeholderCard').style.display = 'none';
+    document.getElementById('resultCard').classList.remove('visible');
+    document.getElementById('loadingCard').style.display = 'block';
+    document.getElementById('predictBtn').disabled = true;
+
+    try {
+      const resp = await fetch('/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ features: currentValues })
+      });
+
+      const data = await resp.json();
+      document.getElementById('loadingCard').style.display = 'none';
+      document.getElementById('predictBtn').disabled = false;
+
+      if (data.status === 'error' || data.error) {
+        showToast(data.error || 'Prediction failed', true);
+        document.getElementById('placeholderCard').style.display = 'block';
+        return;
+      }
+
+      renderResult(data);
+
+    } catch(e) {
+      document.getElementById('loadingCard').style.display = 'none';
+      document.getElementById('predictBtn').disabled = false;
+      document.getElementById('placeholderCard').style.display = 'block';
+      showToast('Network error — is Flask running?', true);
+    }
+  }
+
+  // ── Render result ────────────────────────────────────────────
+  function renderResult(data) {
+    const isBenign = data.prediction === 'Benign';
+    const box = document.getElementById('verdictBox');
+    box.className = 'result-verdict ' + (isBenign ? 'verdict-benign' : 'verdict-malignant');
+    document.getElementById('verdictIcon').textContent = isBenign ? '✅' : '⚠️';
+    document.getElementById('verdictLabel').textContent = data.prediction.toUpperCase();
+    document.getElementById('verdictConfidence').textContent =
+      `Confidence: ${data.confidence}%`;
+
+    // Probability bars (animate with rAF)
+    requestAnimationFrame(() => {
+      document.getElementById('prob_benign_bar').style.width = data.prob_benign + '%';
+      document.getElementById('prob_malignant_bar').style.width = data.prob_malignant + '%';
+    });
+    document.getElementById('prob_benign_txt').textContent    = data.prob_benign    + '%';
+    document.getElementById('prob_malignant_txt').textContent = data.prob_malignant + '%';
+
+    // Feature importance
+    const list = document.getElementById('featureImportanceList');
+    list.innerHTML = '';
+    const maxImp = data.top_features.length ? data.top_features[0].importance : 1;
+    data.top_features.forEach(item => {
+      const pct = maxImp > 0 ? (item.importance / maxImp * 100) : 0;
+      list.innerHTML += `
+        <div class="fi-row">
+          <div class="fi-name" title="${item.feature}">${item.feature}</div>
+          <div class="fi-bar-bg">
+            <div class="fi-bar-fill" style="width:${pct}%"></div>
+          </div>
+          <div class="fi-pct">${item.importance}%</div>
+        </div>`;
+    });
+
+    document.getElementById('resultCard').classList.add('visible');
+  }
+
+  function hideResult() {
+    document.getElementById('placeholderCard').style.display = 'block';
+    document.getElementById('resultCard').classList.remove('visible');
+  }
+
+  // ── Toast ────────────────────────────────────────────────────
+  function showToast(msg, isError = false) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'toast' + (isError ? ' error' : '');
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3500);
+  }
+</script>
+</body>
+</html>

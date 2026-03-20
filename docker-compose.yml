@@ -1,0 +1,155 @@
+version: '3.8'
+
+x-airflow-common: &airflow-common
+  build:
+    context: .
+    dockerfile: Dockerfile
+  env_file:
+    - .env
+  environment:
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+    AIRFLOW__CORE__FERNET_KEY: 46BKJoQYlPPOexq0OhDZnIlNepKFf87WFwLt0nfdstY=
+    AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+    AIRFLOW__WEBSERVER__SECRET_KEY: 'your-secret-key-change-in-prod'
+    MLFLOW_TRACKING_URI: http://localhost:5000
+    PYTHONPATH: /opt/airflow
+  volumes:
+    - ./dags:/opt/airflow/dags
+    - ./logs:/opt/airflow/logs
+    - ./plugins:/opt/airflow/plugins
+    - ./src:/opt/airflow/src
+    - ./models:/opt/airflow/models
+    - ./data:/opt/airflow/data
+    - ./mlruns:/opt/airflow/mlruns
+  depends_on:
+    postgres:
+      condition: service_healthy
+  networks:
+    - ml_network
+
+services:
+
+  # ─────────────────────────────────────────
+  # PostgreSQL: Airflow metadata database
+  # ─────────────────────────────────────────
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 10s
+      retries: 5
+      start_period: 5s
+    networks:
+      - ml_network
+
+  # ─────────────────────────────────────────
+  # Airflow Init: one-time DB setup
+  # ─────────────────────────────────────────
+  airflow-init:
+    <<: *airflow-common
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        airflow db migrate
+        airflow users create \
+          --username admin \
+          --firstname Admin \
+          --lastname User \
+          --role Admin \
+          --email admin@example.com \
+          --password admin
+        echo "Airflow initialized successfully!"
+    restart: "no"
+
+  # ─────────────────────────────────────────
+  # Airflow Webserver: UI at localhost:8080
+  # ─────────────────────────────────────────
+  airflow-webserver:
+    <<: *airflow-common
+    command: webserver
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+
+  # ─────────────────────────────────────────
+  # Airflow Scheduler
+  # ─────────────────────────────────────────
+  airflow-scheduler:
+    <<: *airflow-common
+    command: scheduler
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+
+  # ─────────────────────────────────────────
+  # MLflow Tracking Server: localhost:5000
+  # ─────────────────────────────────────────
+  mlflow:
+    image: python:3.11-slim
+    command: >
+      bash -c "pip install mlflow==2.9.2 &&
+               localhost server
+               --host 0.0.0.0
+               --port 5000
+               --backend-store-uri sqlite:///mlflow.db
+               --default-artifact-root /mlruns"
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./mlruns:/mlruns
+    networks:
+      - ml_network
+    restart: always
+
+  # ─────────────────────────────────────────
+  # Flask UI: Model Testing at localhost:5001
+  # ─────────────────────────────────────────
+  flask-ui:
+    build:
+      context: .
+      dockerfile: flask_app/Dockerfile
+    ports:
+      - "5001:5001"
+    volumes:
+      - ./models:/app/models
+      - ./data:/app/data
+      - ./src:/app/src
+    environment:
+      - PYTHONPATH=/app
+      - MODEL_PATH=/app/models/model.pkl
+      - SCALER_PATH=/app/data/processed/scaler.pkl
+      - MLFLOW_TRACKING_URI=http://localhost:5000
+    networks:
+      - ml_network
+    restart: always
+    depends_on:
+      - mlflow
+
+networks:
+  ml_network:
+    driver: bridge
+
+volumes:
+  postgres_data:
